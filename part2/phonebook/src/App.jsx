@@ -1,4 +1,4 @@
-import { useState, useEffect} from "react";
+import { useState, useEffect } from "react";
 import personService from "./service/persons";
 
 const Filter = (props) => {
@@ -32,11 +32,21 @@ const Persons = (props) => {
       {props.persons.map((person) => (
         <p key={person.name}>
           {person.name} {person.number}
-          <button onClick={() => props.onDelete(person.id,person.name)}>delete</button>
+          <button onClick={() => props.onDelete(person.id, person.name)}>
+            delete
+          </button>
         </p>
       ))}
-    </div>  
+    </div>
   );
+};
+
+const Notification = ({ message, type }) => {
+  if (message === null) {
+    return null;
+  }
+
+  return <div className={type}>{message}</div>;
 };
 
 const App = () => {
@@ -44,15 +54,12 @@ const App = () => {
   const [newName, setNewName] = useState("");
   const [newNumber, setNewNumber] = useState("");
   const [filter, setFilter] = useState("");
- 
+  const [successMessage, setSuccessMessage] = useState(null);
+  const [errorMessage, setErrorMessage] = useState(null);
 
   useEffect(() => {
-    personService
-    .getAll()
-    .then(initialPersons =>
-      setPersons(initialPersons)
-    )
-  },[])
+    personService.getAll().then((initialPersons) => setPersons(initialPersons));
+  }, []);
 
   const handleNameChange = (event) => {
     setNewName(event.target.value);
@@ -68,41 +75,61 @@ const App = () => {
 
   const addPerson = (event) => {
     event.preventDefault();
-    const existing = persons.find(person => person.name === newName)
-    if(existing) {
-      if(window.confirm(`${newName} is already added to phonebook, replace the old number with a new one?`)) {
-        const changed = {...existing, number: newNumber}
+    const existing = persons.find((person) => person.name === newName);
+    if (existing) {
+      if (
+        window.confirm(
+          `${newName} is already added to phonebook, replace the old number with a new one?`,
+        )
+      ) {
+        const changed = { ...existing, number: newNumber };
         personService
-        .update(existing.id, changed)
-        .then(returnedPerson => {
-          setPersons(persons.map(person => person.id === existing.id ? returnedPerson : person))
-          setNewName('')
-          setNewNumber('')
-        })
+          .update(existing.id, changed)
+          .then((returnedPerson) => {
+            setPersons(
+              persons.map((person) =>
+                person.id === existing.id ? returnedPerson : person,
+              ),
+            );
+            setSuccessMessage(`Updated ${returnedPerson.name}`);
+            setTimeout(() => {
+              setSuccessMessage(null);
+            }, 5000);
+            setNewName("");
+            setNewNumber("");
+          })
+          .catch(() => {
+            setErrorMessage(
+              `Information of '${existing.name}' has already been removed from server`,
+            );
+            setTimeout(() => {
+              setErrorMessage(null);
+            }, 5000);
+            setPersons(persons.filter((person) => person.id !== existing.id));
+          });
       }
-      return
+      return;
     }
 
-
-    const personObj = {name: newName, number: newNumber}
-    personService
-    .create(personObj)
-    .then(person =>{
-      setPersons(persons.concat(person))
-      setNewName('')
-      setNewNumber('')
-    })
+    const personObj = { name: newName, number: newNumber };
+    personService.create(personObj).then((person) => {
+      setPersons(persons.concat(person));
+      setSuccessMessage(`Added ${person.name}`);
+      setTimeout(() => {
+        setSuccessMessage(null);
+      }, 5000);
+      setNewName("");
+      setNewNumber("");
+    });
   };
 
   const deletePerson = (id, name) => {
-  if (window.confirm(`Delete ${name}?`)) {
-    personService
-      .remove(id)
-      .then(() => {
-        setPersons(persons.filter(person => person.id !== id ))
-      })
-  }
-}
+    if (window.confirm(`Delete ${name}?`)) {
+      personService.remove(id).then(() => {
+        setPersons(persons.filter((person) => person.id !== id));
+      });
+    }
+  };
 
   const personsToShow = persons.filter((person) =>
     person.name.toLowerCase().includes(filter.toLowerCase()),
@@ -111,6 +138,8 @@ const App = () => {
   return (
     <div>
       <h2>Phonebook</h2>
+      <Notification message={successMessage} type="success" />
+      <Notification message={errorMessage} type="error" />
       <Filter value={filter} onChange={handleFilterChange} />
       <h2>add a new</h2>
       <PersonForm
